@@ -193,7 +193,7 @@ details{margin:28px 0 0;border-top:1px solid var(--line);padding-top:12px}summar
 #wo .step button{width:44px;padding:0;font-size:24px;flex:none;background:var(--paper2);color:var(--ink)}
 #wo .step input{background:transparent;border:0;color:var(--ink);text-align:center;font-family:"Barlow Condensed",sans-serif;font-size:34px;font-weight:800;padding:0}
 #act{min-height:64px;font:700 23px "Barlow Condensed",sans-serif;width:100%}
-.acts2{display:flex;gap:8px}.acts2 button{flex:1}
+.acts2{display:flex;flex-wrap:wrap;gap:8px}.acts2 button{flex:1}
 #wo .tech{background:rgba(255,255,255,.1);margin:0}#wo .tech svg{max-height:130px}#wo .eq,#wo .cb{stroke:rgba(255,255,255,.55)}#wo .eqf{fill:rgba(255,255,255,.55)}#wo .eqt{stroke:rgba(255,255,255,.25)}#wo.rest .wt{fill:#131416}
 #donesets{font-size:15px;opacity:.85;min-height:1.5em}
 #sum p{margin:6px 0}
@@ -404,10 +404,17 @@ $('#start').onclick=()=>{
   W={dn:d.name,ex:d.ex.map(e=>({name:e.name,sets:+e.sets||3,reps:+e.reps||0,kg:+e.kg||0,rest:+e.rest||120,done:[]})),i:0,ph:'ready',t0:0,end:0,start:Date.now()};
   prefill();keepW();renderW();
 };
+// siguiente ejercicio sin terminar, dando la vuelta a la lista
+let listOn=false;
+function pending(from){
+  for(let k=1;k<W.ex.length;k++){const j=(from+k)%W.ex.length;if(W.ex[j].done.length<W.ex[j].sets)return j}
+  return -1;
+}
 function nextAfterSet(){
   const e=W.ex[W.i];
   if(e.done.length<e.sets)return true;
-  if(W.i<W.ex.length-1){W.i++;return true}
+  const j=pending(W.i);
+  if(j>=0){W.i=j;return true}
   return false;
 }
 function act(a){
@@ -424,7 +431,9 @@ function act(a){
   else if(a==='minus'){W.end-=15000}
   else if(a==='cancel'){W.ph='ready'}
   else if(a==='undo'){e.done.pop();prefill()}
-  else if(a==='skipex'){if(W.i<W.ex.length-1){W.i++;prefill()}}
+  else if(a==='skipex'){const j=pending(W.i);if(j>=0){W.i=j;prefill()}}
+  else if(a==='list'){listOn=!listOn}
+  else if(a.startsWith('ex:')){W.i=+a.slice(3);listOn=false;prefill()}
   keepW();renderW();
 }
 function renderW(){
@@ -453,8 +462,9 @@ function renderW(){
   if(document.activeElement!==wr)wr.value=W.r;
   const A={ready:[['go','Empezar serie']],set:[['done','Serie hecha']],rest:[['skiprest','Saltar descanso']]}[W.ph];
   $('#act').textContent=A[0][1];$('#act').dataset.a=A[0][0];
-  const B=W.ph==='ready'?[e.done.length?['undo','Deshacer serie']:null,W.i<W.ex.length-1?['skipex','Saltar ejercicio']:null].filter(Boolean):W.ph==='set'?[['cancel','Cancelar serie']]:[['minus','−15 s'],['plus','+30 s']];
-  $('#acts2').innerHTML=B.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join('');
+  const B=W.ph==='ready'?[e.done.length?['undo','Deshacer serie']:null,pending(W.i)>=0?['skipex','Saltar ejercicio']:null,W.ex.length>1?['list',listOn?'Ocultar ejercicios':'Ver ejercicios']:null].filter(Boolean):W.ph==='set'?[['cancel','Cancelar serie']]:[['minus','−15 s'],['plus','+30 s'],['list',listOn?'Ocultar ejercicios':'Ver ejercicios']];
+  const L=listOn&&W.ph!=='set'?W.ex.map((x,j)=>['ex:'+j,(j===W.i?'▶ ':x.done.length>=x.sets?'✓ ':'')+esc(x.name)+' ('+x.done.length+'/'+x.sets+')']):[];
+  $('#acts2').innerHTML=B.concat(L).map(([a,l])=>`<button data-a="${a}"${a.startsWith('ex:')?' style="flex-basis:100%"':''}>${l}</button>`).join('');
   $('#donesets').textContent=e.done.length?'Hechas: '+e.done.map(s=>s.w+'×'+s.r).join(', '):'';
   tick();
 }
